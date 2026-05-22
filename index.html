@@ -24,13 +24,13 @@
     const SUPABASE_URL = "https://pckxggkfmkhxkglvsecs.supabase.co"; 
     const SUPABASE_KEY = "sb_publishable_k4dVW5kfR-raPCKO-l6F0A_WmgsYqVT";
 
-    // Initialize client
-    // Note: We use window.supabase since loading the CDN script puts 'supabase' in the global scope.
-    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    // Initialize client using a distinct variable name to avoid shadowing the global library
+    const { createClient } = window.supabase || supabase;
+    const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
 
     // Initial fetch of latest problem
     async function fetchLatest() {
-      const { data, error } = await supabase
+      const { data, error } = await supabaseClient
         .from('ai_solutions')
         .select('solution, created_at')
         .order('id', { ascending: false })
@@ -58,7 +58,7 @@
     }
 
     // Set up active listening wrapper
-    const channel = supabase.channel('schema-db-changes')
+    const channel = supabaseClient.channel('schema-db-changes')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ai_solutions' }, payload => {
         updateDOM(payload.new);
       })
