@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Solutions Dashboard</title>
+  <!-- Load Supabase Library from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0d1117; color: #c9d1d9; padding: 15px; margin: 0; }
+    h2 { font-size: 1.2rem; color: #58a6ff; margin-bottom: 15px; border-bottom: 1px solid #21262d; padding-bottom: 8px; }
+    pre { background: #161b22; padding: 15px; border-radius: 6px; overflow-x: auto; border: 1px solid #30363d; font-family: monospace; font-size: 13px; line-height: 1.5; white-space: pre-wrap; margin: 0; }
+    .meta { color: #8b949e; font-size: 11px; margin-bottom: 8px; font-weight: bold; }
+    .status-badge { display: inline-block; padding: 4px 8px; font-size: 11px; border-radius: 12px; background: #238636; color: white; font-weight: bold; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <h2>AI Solution Feed</h2>
+  <div id="status" class="status-badge">Connecting Realtime...</div>
+  <div id="content">Waiting for your Mac script to send a solution...</div>
+
+  <script>
+    // Config: Paste your project URL and your *PUBLISHABLE / ANON* key here.
+    const SUPABASE_URL = "https://pckxggkfmkhxkglvsecs.supabase.co"; 
+    const SUPABASE_KEY = "sb_publishable_k4dVW5kfR-raPCKO-l6F0A_WmgsYqVT";
+
+    // Initialize client
+    // Note: We use window.supabase since loading the CDN script puts 'supabase' in the global scope.
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // Initial fetch of latest problem
+    async function fetchLatest() {
+      const { data, error } = await supabase
+        .from('ai_solutions')
+        .select('solution, created_at')
+        .order('id', { ascending: false })
+        .limit(1);
+      
+      if (error) {
+        document.getElementById('content').innerText = "Error loading database: " + error.message;
+        return;
+      }
+      if (data && data.length > 0) {
+        updateDOM(data[0]);
+      }
+    }
+
+    function updateDOM(item) {
+      const time = new Date(item.created_at).toLocaleTimeString();
+      document.getElementById('content').innerHTML = `
+        <div class="meta">UPDATED AT ${time}</div>
+        <pre><code>${escapeHtml(item.solution)}</code></pre>
+      `;
+    }
+
+    function escapeHtml(text) {
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    // Set up active listening wrapper
+    const channel = supabase.channel('schema-db-changes')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ai_solutions' }, payload => {
+        updateDOM(payload.new);
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          document.getElementById('status').innerText = "● Realtime Listening Active";
+          document.getElementById('status').style.background = "#238636";
+        } else {
+          document.getElementById('status').innerText = "○ Disconnected";
+          document.getElementById('status').style.background = "#da3637";
+        }
+      });
+
+    fetchLatest();
+  </script>
+</body>
+</html>
